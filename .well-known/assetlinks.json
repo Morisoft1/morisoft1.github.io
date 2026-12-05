@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "com.morisoft.littlefarm",
       "sha256_cert_fingerprints": [
-        "75:8C:74:AA:5F:55:33:0E:78:D2:EE:7C:A0:1F:A7:A8:05:B5:EC:19:35:D8:D4:65:86:78:6B:FA:66:F3:4C:B4"
+        "75:8C:74:AA:5F:55:33:0E:78:D2:EE:7C:A0:1F:A7:A8:05:B5:EC:19:35:D8:D4:65:86:78:6B:FA:66:F3:4C:B4",
+        "2C:EC:D7:A9:1C:E6:8C:E1:D8:F4:08:2F:80:FC:54:0B:0E:B1:C0:68:86:73:94:B3:63:4C:60:03:DA:E9:0F:32"
       ]
     }
   }
