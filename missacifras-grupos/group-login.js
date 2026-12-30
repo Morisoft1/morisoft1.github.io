@@ -14,7 +14,7 @@ const GroupLogin=(()=>{
   }
   const root=get('groupSpace')
   root.onclick=null;root.onsubmit=null
-  root.innerHTML='<section class="gcard signIn"><h2>'+ (mobile?'Entrar no MissaCifras':'Entre para acessar os grupos')+'</h2><p>'+(mobile?'Sua biblioteca fica neste aparelho.':'Use a mesma conta Google em todos os aparelhos. O coordenador ou administrador aprova sua entrada.')+'</p><div id="groupNotice" role="status"></div><div id="googlePanel"></div><button id="retryLogin">Tentar novamente</button></section>'
+  root.innerHTML='<section class="gcard signIn"><h2>'+ (mobile?'Entrar no MissaCifras':'Entre para acessar os grupos')+'</h2><p>'+(mobile?'Sua biblioteca fica neste aparelho.':code?'Ao entrar, seu pedido será enviado com seu nome para aprovação do coordenador ou administrador.':'Entre com sua conta Google para acessar seus grupos ou informar um código de convite.')+'</p><div id="groupNotice" role="status"></div><div id="googlePanel"></div><button id="retryLogin" hidden>Tentar novamente</button></section>'
   get('retryLogin').onclick=()=>boot(code)
   if(checking)get('groupNotice').textContent='Verificando sessão…'
   else mount(code)
@@ -43,7 +43,7 @@ const GroupLogin=(()=>{
    if(id!==attempt||key!==session())return
    if(e.status===401)return timeout(code)
    if(!mobile||!(Number(localStorage.mcLoginUntil)>Date.now())){
-    get('groupNotice').textContent='Conecte-se à internet para confirmar a sessão.'
+    get('retryLogin').hidden=false;get('groupNotice').textContent='Conecte-se à internet para confirmar a sessão.'
     return
    }
   }
@@ -75,18 +75,19 @@ const GroupLogin=(()=>{
   catch{get('groupNotice').textContent='Não foi possível encerrar a sessão no servidor. Tente novamente com internet.';return}
   clear();Groups.home()
  }
- async function finish(key,el,code,expires){
+ async function finish(key,el,code,expires,name){
   if(!el.isConnected)return
-  if(Date.now()>expires){el.textContent='Pedido expirado. Inicie outro login.';return}
+  if(Date.now()>expires){get('retryLogin').hidden=false;el.textContent='Pedido expirado. Inicie outro login.';return}
   try{
    const result=await api('googleStatus',{},key)
    if(!el.isConnected)return
-   if(result.waiting){check=setTimeout(()=>finish(key,el,code,expires),2400);return}
+   if(result.waiting){check=setTimeout(()=>finish(key,el,code,expires,name),2400);return}
    clear()
+   if(name)localStorage.mcGoogleName=name
    localStorage.mcGoogleSession=key
    remember(result)
    enter(code)
-  }catch(err){if(el.isConnected)el.textContent=err.message}
+  }catch(err){if(el.isConnected){get('retryLogin').hidden=false;el.textContent=err.message}}
  }
  async function button(el,ticket,pin,onSuccess){
   if(!window.google?.accounts?.id){
@@ -105,8 +106,16 @@ const GroupLogin=(()=>{
    try{
     msg.textContent='Conferindo sua conta…'
     await api('googleComplete',{ticket,pin,token:result.credential})
-    if(el.isConnected)onSuccess()
-   }catch(err){msg.textContent=err.message}
+    if(el.isConnected){
+     let name=''
+     try{
+      const payload=result.credential.split('.')[1].replaceAll('-','+').replaceAll('_','/')
+      const profile=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload),c=>c.charCodeAt(0))))
+      name=String(profile.name||profile.given_name||'').trim().slice(0,80)
+     }catch{}
+     onSuccess(name)
+    }
+   }catch(err){msg.textContent=err.message;if(get('retryLogin'))get('retryLogin').hidden=false}
   }})
   google.accounts.id.renderButton(area,{theme:'outline',size:'large',locale:'pt_BR',text:'signin_with'})
  }
@@ -126,8 +135,8 @@ const GroupLogin=(()=>{
     open.onclick=()=>Android.external(entry+'#login='+ticket)
     el.append('Informe este código no navegador em até cinco minutos e volte ao aplicativo. Não compartilhe o código.',display,open)
     finish(key,el,code,expires)
-   }else await button(el,ticket,pin,()=>finish(key,el,code,expires))
-  }catch(err){el.textContent=err.message}
+   }else await button(el,ticket,pin,name=>finish(key,el,code,expires,name))
+  }catch(err){if(el.isConnected){get('retryLogin').hidden=false;el.textContent=err.message}}
  }
  async function mount(code){
   const el=get('googlePanel')
@@ -144,7 +153,7 @@ const GroupLogin=(()=>{
    if(!config.clientId)throw Error()
    el.innerHTML='<button type="button">Entrar com Google</button>'
    el.querySelector('button').onclick=()=>start(el,code)
-  }catch{el.textContent="Não foi possível conectar ao serviço de login."}
+  }catch{if(el.isConnected)get("retryLogin").hidden=false;el.textContent="Não foi possível conectar ao serviço de login."}
  }
  async function pair(ticket){
   attempt++

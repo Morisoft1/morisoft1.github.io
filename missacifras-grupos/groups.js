@@ -34,8 +34,11 @@ const Groups=(()=>{
   ${rooms.length?'<h3>Meus grupos</h3>'+rooms.map(([k,r])=>`<button class="groupLink" data-action="open:${k}"><span>${escape(r.title)}<small>${roles[r.role]||''}</small></span> ›</button>`).join(''):''}
   <p class="ghint">Seus grupos estão vinculados à conta Google.</p>`)
   if(typeof GroupLogin!=='undefined')GroupLogin.mount(code)
-  if(code&&recent()[code])request('get',{code})
-  else if(code)form('join',code)
+  if(code){
+   const known=recent()[code]
+   notice(known?'Abrindo grupo…':'Enviando pedido de entrada…')
+   request(known?'get':'join',{code,name:localStorage[nameKey()]||'Músico'})
+  }
  }
  function form(action,code=''){
   const create=action==='create'
@@ -74,11 +77,13 @@ const Groups=(()=>{
    const res=await fetch(host+'/api/groups',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+account()},body:JSON.stringify({action,version:room?.version,code:room?.code,...data})})
    const result=await res.json()
    if(gen!==epoch||seq!==sequence||!root())return
-   if(res.status===401&&account())return GroupLogin.timeout()
+   if(res.status===401&&account())return GroupLogin.timeout(data.code||room?.code)
    if(!res.ok){
     if(action==='get'&&res.status===400){forget(data.code||room?.code);home()}
     notice(result.error||'Não foi possível atualizar o grupo.');return
    }
+   if(!mobile&&data.code&&location.hash.slice(1).toUpperCase()===data.code)
+    history.replaceState(null,'',location.pathname+location.search)
    if(result.closed){forget(room.code);home();return}
    if(result.same){if(find('groupNotice')?.dataset.offline){notice('');delete find('groupNotice').dataset.offline}return}
    if(!room){active=0;follow=true;screen='room'}
