@@ -7,7 +7,10 @@ const Groups=(()=>{
  const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
  const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
  const roles={admin:'Administrador',leader:'Coordenador',editor:'Editor',member:'Músico',pending:'Aguardando aprovação'}
- const recent=()=>JSON.parse(localStorage.mcGroups||'{}')
+ const account=()=>typeof GroupLogin==='undefined'?'':GroupLogin.session()
+ const mapKey=()=>account()?'mcGoogleGroups':'mcGroups'
+ const nameKey=()=>account()?'mcGoogleName':'mcGroupName'
+ const recent=()=>JSON.parse(localStorage[mapKey()]||'{}')
  const button=(action,title,style='')=>`<button type="button" data-action="${action}" class="${style}">${escape(title)}</button>`
  const input=(name,label,value='',extra='')=>`<label>${label}<input name="${name}" required maxlength="160" value="${escape(value)}" ${extra}></label>`
  let room,screen,clock,poll,sequence=0,active=0,follow=true,deadline=0,busy=false,epoch=0
@@ -27,23 +30,24 @@ const Groups=(()=>{
   const rooms=Object.entries(recent()).filter(([k])=>/^[A-Z2-9]{10}$/.test(k))
   render(`<section class="groupIntro"><small>MINISTÉRIO DE MÚSICA</small><h2>Toquem juntos</h2><p>Compartilhe o repertório por 24 horas. Cada músico entra após aprovação.</p>
   <div class="groupBtns">${mobile?button('create','Criar grupo','gold'):''}${button('join','Entrar com código')}</div></section>
-  <div id="groupForm"></div>
+  <div id="googlePanel"></div><div id="groupForm"></div>
   ${rooms.length?'<h3>Meus grupos</h3>'+rooms.map(([k,r])=>`<button class="groupLink" data-action="open:${k}"><span>${escape(r.title)}<small>${roles[r.role]||''}</small></span> ›</button>`).join(''):''}
-  <p class="ghint">O acesso fica vinculado a este aparelho ou navegador. Use o mesmo para voltar.</p>`)
+  <p class="ghint">${account()?'Seus grupos estão vinculados à conta Google.':'O acesso local fica vinculado a este aparelho ou navegador.'}</p>`)
+  if(typeof GroupLogin!=='undefined')GroupLogin.mount(code)
   if(code&&recent()[code])request('get',{code})
   else if(code)form('join',code)
  }
  function form(action,code=''){
   const create=action==='create'
-  find('groupForm').innerHTML=`<form data-form="${action}" class="gcard"><h3>${create?'Novo grupo':'Pedir entrada'}</h3>${input('name','Seu nome',localStorage.mcGroupName||'')}${create?input('title','Nome do grupo'):input('code','Código ou link do convite',code,'autocomplete="off"')}<button class="primary">${create?'Criar grupo':'Solicitar entrada'}</button></form>`
+  find('groupForm').innerHTML=`<form data-form="${action}" class="gcard"><h3>${create?'Novo grupo':'Pedir entrada'}</h3>${input('name','Seu nome',localStorage[nameKey()]||'')}${create?input('title','Nome do grupo'):input('code','Código ou link do convite',code,'autocomplete="off"')}<button class="primary">${create?'Criar grupo':'Solicitar entrada'}</button></form>`
  }
  function remember(){
   const map=recent()
   map[room.code]={title:room.title,role:room.role}
-  localStorage.mcGroups=JSON.stringify(map);localStorage.mcGroupName=room.name
+  localStorage[mapKey()]=JSON.stringify(map);localStorage[nameKey()]=room.name
  }
  function forget(code){
-  const map=recent();delete map[code];localStorage.mcGroups=JSON.stringify(map)
+  const map=recent();delete map[code];localStorage[mapKey()]=JSON.stringify(map)
  }
  function schedule(){
   clearTimeout(poll)
@@ -67,9 +71,10 @@ const Groups=(()=>{
   const start=Date.now()
   try{
    if(!localStorage.mcGroupKey)localStorage.mcGroupKey=key()
-   const res=await fetch(host+'/api/groups',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.mcGroupKey},body:JSON.stringify({action,version:room?.version,code:room?.code,...data})})
+   const res=await fetch(host+'/api/groups',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(account()||localStorage.mcGroupKey)},body:JSON.stringify({action,version:room?.version,code:room?.code,...data})})
    const result=await res.json()
    if(gen!==epoch||seq!==sequence||!root())return
+   if(res.status===401&&account())return GroupLogin.timeout()
    if(!res.ok){
     if(action==='get'&&res.status===400){forget(data.code||room?.code);home()}
     notice(result.error||'Não foi possível atualizar o grupo.');return
