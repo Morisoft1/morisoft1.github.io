@@ -5,11 +5,10 @@ const Groups=(()=>{
  const root=()=>document.getElementById('groupSpace')
  const find=id=>document.getElementById(id)
  const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
- const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
  const roles={admin:'Administrador',leader:'Coordenador',editor:'Editor',member:'Músico',pending:'Aguardando aprovação'}
  const account=()=>typeof GroupLogin==='undefined'?'':GroupLogin.session()
- const mapKey=()=>account()?'mcGoogleGroups':'mcGroups'
- const nameKey=()=>account()?'mcGoogleName':'mcGroupName'
+ const mapKey=()=>'mcGoogleGroups'
+ const nameKey=()=>'mcGoogleName'
  const recent=()=>JSON.parse(localStorage[mapKey()]||'{}')
  const button=(action,title,style='')=>`<button type="button" data-action="${action}" class="${style}">${escape(title)}</button>`
  const input=(name,label,value='',extra='')=>`<label>${label}<input name="${name}" required maxlength="160" value="${escape(value)}" ${extra}></label>`
@@ -24,6 +23,7 @@ const Groups=(()=>{
  function home(code=''){
   stop()
   screen='home'
+  if(!account())return GroupLogin.gate(code)
   if(mobile)show(head('Grupos')+'<div id="groupSpace"></div>')
   const el=root()
   el.onclick=click;el.onsubmit=submit
@@ -32,7 +32,7 @@ const Groups=(()=>{
   <div class="groupBtns">${mobile?button('create','Criar grupo','gold'):''}${button('join','Entrar com código')}</div></section>
   <div id="googlePanel"></div><div id="groupForm"></div>
   ${rooms.length?'<h3>Meus grupos</h3>'+rooms.map(([k,r])=>`<button class="groupLink" data-action="open:${k}"><span>${escape(r.title)}<small>${roles[r.role]||''}</small></span> ›</button>`).join(''):''}
-  <p class="ghint">${account()?'Seus grupos estão vinculados à conta Google.':'O acesso local fica vinculado a este aparelho ou navegador.'}</p>`)
+  <p class="ghint">Seus grupos estão vinculados à conta Google.</p>`)
   if(typeof GroupLogin!=='undefined')GroupLogin.mount(code)
   if(code&&recent()[code])request('get',{code})
   else if(code)form('join',code)
@@ -70,8 +70,8 @@ const Groups=(()=>{
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000)
   const start=Date.now()
   try{
-   if(!localStorage.mcGroupKey)localStorage.mcGroupKey=key()
-   const res=await fetch(host+'/api/groups',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(account()||localStorage.mcGroupKey)},body:JSON.stringify({action,version:room?.version,code:room?.code,...data})})
+   if(!account())return GroupLogin.timeout()
+   const res=await fetch(host+'/api/groups',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+account()},body:JSON.stringify({action,version:room?.version,code:room?.code,...data})})
    const result=await res.json()
    if(gen!==epoch||seq!==sequence||!root())return
    if(res.status===401&&account())return GroupLogin.timeout()

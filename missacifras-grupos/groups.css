@@ -26,4 +26,9 @@
 @media print{#groupSpace{display:none!important}}
 #googlePanel:not(:empty){background:white;padding:16px;margin:14px 0;border-radius:15px;display:grid;gap:10px}
 #googlePanel strong{font:700 26px monospace;letter-spacing:3px}
+
+body.loginLocked aside nav{display:none!important}
+#groupSpace .signIn{max-width:430px;margin:8vh auto 1rem;padding:24px}
+#groupSpace .signIn h2{font-size:1.4rem;line-height:1.25}
+#groupSpace #retryLogin{background:transparent;color:#245679;font-size:.9rem}
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;font:16px/1.5 system-ui,sans-serif;color:#102a43}header{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:700;color:white;background:#0d2b44;padding:17px max(5vw,calc((100vw - 730px)/2))}main,footer{max-width:762px;padding:0 16px;margin:24px auto}h1,h2{letter-spacing:-.6px;margin:16px 0}h1{font-size:27px}button,input,textarea,select{font:inherit;border:0;padding:10px 14px;border-radius:12px;background:#e5edf6;color:#102a43}button{font-weight:600}button:focus-visible,input:focus-visible{outline:3px solid #b67400}input,textarea{border:1px solid #b5c7d8;background:white}button.primary{background:#113c60;color:white}button.danger{color:#932b2b;background:#fce9e9}button.gold,#groupSpace .groupIntro button{background:#ffda72}footer,.ghint{color:#52677b;font-size:14px}footer{border-top:1px solid #cedae4;padding-top:16px}footer summary{font-weight:bold;margin-top:14px;cursor:pointer}#groupSpace .groupStep{bottom:8px}#groupSpace h2{line-height:1.2}

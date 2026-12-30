@@ -4,13 +4,57 @@ const GroupLogin=(()=>{
  const entry='https://morisoft1.github.io/missacifras-grupos/'
  const session=()=>localStorage.mcGoogleSession||''
  const get=id=>document.getElementById(id)
- let config,check
+ let config,check,pending,locked=mobile,attempt=0
+ function gate(code='',checking=false){
+  Groups.stop()
+  if(mobile){
+   locked=true
+   document.body.classList.add('loginLocked')
+   show('<div id="groupSpace"></div>')
+  }
+  const root=get('groupSpace')
+  root.onclick=null;root.onsubmit=null
+  root.innerHTML='<section class="gcard signIn"><h2>'+ (mobile?'Entrar no MissaCifras':'Entre para acessar os grupos')+'</h2><p>'+(mobile?'Sua biblioteca fica neste aparelho.':'Use a mesma conta Google em todos os aparelhos. O coordenador ou administrador aprova sua entrada.')+'</p><div id="groupNotice" role="status"></div><div id="googlePanel"></div><button id="retryLogin">Tentar novamente</button></section>'
+  get('retryLogin').onclick=()=>boot(code)
+  if(checking)get('groupNotice').textContent='Verificando sessão…'
+  else mount(code)
+ }
+ function enter(code){
+  if(!mobile)return Groups.home(code)
+  locked=false
+  document.body.classList.remove('loginLocked')
+  go(code?3:0)
+  const resume=pending;pending=null;resume?.()
+ }
+ function remember(result){
+  localStorage.mcLoginUntil=String(Date.now()+result.expires-result.now)
+  localStorage.mcGoogleGroups=JSON.stringify(Object.fromEntries(result.rooms.map(r=>[r.code,{title:r.title,role:r.role}])))
+ }
+ async function boot(code=''){
+  const id=++attempt,key=session()
+  if(!key)return gate(code)
+  gate(code,true)
+  try{
+   const result=await api('googleStatus',{},key)
+   if(id!==attempt||key!==session())return
+   if(!result.ok)return timeout(code)
+   remember(result)
+  }catch(e){
+   if(id!==attempt||key!==session())return
+   if(e.status===401)return timeout(code)
+   if(!mobile||!(Number(localStorage.mcLoginUntil)>Date.now())){
+    get('groupNotice').textContent='Conecte-se à internet para confirmar a sessão.'
+    return
+   }
+  }
+  enter(code)
+ }
  async function api(action,data={},key=''){
   const headers={'Content-Type':'application/json'}
   if(key)headers.Authorization='Bearer '+key
-  const res=await fetch(service+'/api/groups',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',headers,body:JSON.stringify({action,...data})})
+  const res=await fetch(service+'/api/groups',{method:'POST',signal:AbortSignal.timeout(12000),credentials:'omit',redirect:'error',cache:'no-store',headers,body:JSON.stringify({action,...data})})
   const response=await res.json()
-  if(!res.ok)throw Error(response.error||'Não foi possível confirmar a conta.')
+  if(!res.ok)throw Object.assign(Error(response.error||'Não foi possível confirmar a conta.'),{status:res.status})
   return response
  }
  function clear(){
@@ -18,10 +62,11 @@ const GroupLogin=(()=>{
   delete localStorage.mcGoogleSession
   delete localStorage.mcGoogleGroups
   delete localStorage.mcGoogleName
+  delete localStorage.mcLoginUntil
  }
- function timeout(){
+ function timeout(code){
   clear()
-  Groups.home()
+  gate(code)
   get('groupNotice').textContent='A sessão Google terminou. Entre novamente para recuperar seus grupos.'
  }
  async function logout(){
@@ -39,8 +84,8 @@ const GroupLogin=(()=>{
    if(result.waiting){check=setTimeout(()=>finish(key,el,code,expires),2400);return}
    clear()
    localStorage.mcGoogleSession=key
-   localStorage.mcGoogleGroups=JSON.stringify(Object.fromEntries(result.rooms.map(r=>[r.code,{title:r.title,role:r.role}])))
-   Groups.home(code)
+   remember(result)
+   enter(code)
   }catch(err){if(el.isConnected)el.textContent=err.message}
  }
  async function button(el,ticket,pin,onSuccess){
@@ -72,7 +117,7 @@ const GroupLogin=(()=>{
    const {ticket,pin}=await api('googleStart',{},key)
    if(!el.isConnected)return
    const expires=Date.now()+300000
-   el.innerHTML='<p>Os grupos da conta ficam separados dos grupos locais. O login não envia sua biblioteca.</p>'
+   el.innerHTML='<p>O login não envia sua biblioteca.</p>'
    if(mobile){
     const display=document.createElement('strong')
     display.textContent=pin.slice(0,4)+' '+pin.slice(4)
@@ -95,12 +140,14 @@ const GroupLogin=(()=>{
   }
   try{
    config=await api('googleConfig')
-   if(!config.clientId||!el.isConnected)return
-   el.innerHTML='<button type="button">Acessar grupos com Google</button>'
+   if(!el.isConnected)return
+   if(!config.clientId)throw Error()
+   el.innerHTML='<button type="button">Entrar com Google</button>'
    el.querySelector('button').onclick=()=>start(el,code)
-  }catch{}
+  }catch{el.textContent="Não foi possível conectar ao serviço de login."}
  }
  async function pair(ticket){
+  attempt++
   Groups.stop()
   const el=get('groupSpace')
   el.onclick=null;el.onsubmit=null
@@ -116,5 +163,5 @@ const GroupLogin=(()=>{
    }catch(err){area.textContent=err.message}
   }
  }
- return {session,mount,pair,timeout}
+ return {session,mount,pair,timeout,boot,gate,locked:()=>locked,defer:fn=>{pending=fn}}
 })()
