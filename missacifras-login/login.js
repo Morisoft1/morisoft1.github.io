@@ -36,6 +36,7 @@ form.onsubmit=async e=>{
     document.querySelector('h1').textContent='Conta confirmada'
     msg.textContent='Volte ao aplicativo para acessar sua biblioteca. Se o botão não abrir o app, volte pela lista de aplicativos recentes.'
     document.querySelector('a').hidden=false
+    if(/Android/i.test(navigator.userAgent))location.replace(document.querySelector('a').href)
    }catch(e){retry(e)}
   }})
   window.google.accounts.id.renderButton(area,{theme:'outline',size:'large',locale:'pt_BR',text:'signin_with'})
