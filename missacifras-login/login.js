@@ -34,7 +34,15 @@ form.onsubmit=async e=>{
     if(direct){
      const {code}=await call('googleAuthorize',{ticket,token:result.credential})
      if(!/^[a-f0-9-]{72}$/.test(code))throw Error('Reinicie o login no aplicativo.')
-     document.querySelector('a').href='intent://login/return?ticket='+ticket+'&code='+code+'#Intent;scheme=missacifras;package=br.app.missacifras.teste;end'
+     let invite=''
+     if(new URLSearchParams(location.search).get('v')==='18'){
+      try{
+       const saved=JSON.parse(localStorage.mcInstallInvite||'null')
+       if(saved?.expires>Date.now()&&/^[A-Z2-9]{10}$/.test(saved.code))invite='&invite='+saved.code
+       delete localStorage.mcInstallInvite
+      }catch{}
+     }
+     document.querySelector('a').href='intent://login/return?ticket='+ticket+'&code='+code+invite+'#Intent;scheme=missacifras;package=br.app.missacifras.teste;end'
     }else await call('googleComplete',{ticket,pin,token:result.credential})
     history.replaceState(null,'',location.pathname)
     area.replaceChildren();form.remove()
