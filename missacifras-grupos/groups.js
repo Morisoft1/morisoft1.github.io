@@ -55,8 +55,12 @@ const Groups=(()=>{
   el.onclick=click;el.onsubmit=submit
   const rooms=Object.entries(recent()).filter(([k])=>/^[A-Z2-9]{10}$/.test(k))
   render(`<section class="groupIntro"><small>MINISTÉRIO DE MÚSICA</small><h2>Toquem juntos</h2><p>Ensaiem desde a publicação até o fim do dia da missa. Cada músico entra após aprovação.</p>
-  <div class="groupBtns">${mobile?button('create','Criar grupo','gold'):''}${button('join','Entrar com código')}</div></section>
+  <div class="groupBtns">${mobile?button('create','Criar grupo','gold'):button('join','Entrar com código')}</div></section>
   <div id="googlePanel"></div><div id="groupForm"></div>
+  ${mobile?`<form class="gcard" data-form="join"><h3>Entrar em um grupo</h3>
+  ${input('code','Código do grupo','','placeholder="Digite o código ou cole o convite" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
+  ${localStorage[nameKey()]?'':input('name','Seu nome')}
+  <button class="primary">Solicitar entrada</button></form>`:''}
   ${rooms.length?'<h3>Meus grupos</h3>'+rooms.map(([k,r])=>`<button class="groupLink" data-action="open:${k}"><span>${escape(r.title)}<small>${roles[r.role]||''}</small></span> ›</button>`).join(''):''}
   <p class="ghint">Seus grupos estão vinculados à conta Google.</p>`)
   if(!mobile)GroupLogin.mount(code)
@@ -182,7 +186,7 @@ const Groups=(()=>{
    ${requests.length?'<section class="gcard"><h3>Pedidos de entrada</h3>'+requests.map(member).join('')+'</section>':''}
    <section class="gcard">${m?`<small id="groupExpiry"></small><h3>${escape(m.title)}</h3>
    ${button('follow','Acompanhar apresentação','primary')}
-   ${m.songs.map((s,i)=>`<button data-action="read:${i}" class="groupLink ${i===m.index?'liveSong':''}"><span><small>${i===m.index?'Agora · ':''}${escape(s.moment)}${s.pages?' · Partitura':''}</small>${escape(s.t)}</span> ›</button>`).join('')}
+   ${m.songs.map((s,i)=>`<button data-action="read:${i}" class="groupLink ${i===m.index?'liveSong':''}"><span><small>${i===m.index?'Agora · ':''}${escape(s.moment)}</small>${escape(s.t)}</span> ›</button>`).join('')}
    ${manager()?button('clear','Retirar repertório','danger'):''}`:'<h3>Sem repertório compartilhado</h3><p>O administrador ou coordenador pode publicar uma lista de músicas.</p>'}</section>
    ${people.length?'<details class="gcard"><summary>Integrantes ('+(people.length-requests.length)+')</summary>'+people.filter(p=>p.role!=='pending').map(member).join('')+'</details>':''}`)+
    button(room.role==='admin'?'destroy':'leave',room.role==='admin'?'Encerrar grupo':pending?'Cancelar pedido':'Sair do grupo','danger'))
@@ -194,120 +198,96 @@ const Groups=(()=>{
   const qr=qrcode(0,'M');qr.addData(url);qr.make()
   render(button('room','‹ Voltar')+`<section class="gcard groupInvite"><h3>Convite para ${escape(room.title)}</h3>${qr.createSvgTag(5,4)}<strong>${room.code}</strong><p>Abra o convite para solicitar entrada com sua conta Google.</p>${button('share','Compartilhar convite','primary')}<p>Confirme a identificação de cada músico antes de aprovar.</p></section>`)
  }
- async function pageAPI(action,data){
-  const res=await fetch(host+'/api/groups',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+account()},body:JSON.stringify({action,code:room.code,...data})})
-  const result=await res.json()
-  if(!res.ok)throw Error(result.error||'Falha ao acessar partitura.')
-  return result
- }
- async function shareList(list,include,form){
-  if(busy)return
+ let resumeFollow=false
+ function shareList(list){
   const massDate=list.m===0?'':list.date||''
   const offset=massDate?new Date(massDate+'T00:00:00').getTimezoneOffset():0
-  const gen=epoch,version=room.version,batch=crypto.randomUUID().replaceAll('-',''),songs=[]
-  let page=0
-  const valid=()=>gen===epoch&&form.isConnected&&room?.version===version&&manager()
-  busy=true;const uploadSeq=++sequence;clearTimeout(poll)
-  try{
-   for(const [i,moment] of list.items){
-    const s=S[i]
-    if(!s||s.deleted)continue
-    const c=(s.c||'').split('\n').map(line=>shiftLine(line,s.shift||0)).join('\n')
-    let pages=0
-    if(include&&s.score?.id){
-     const file=await scoreStore('get',s.score.id)
-     if(!file)throw Error('Partitura indisponível em '+s.t)
-     const pdf=file.type==='application/pdf'?await pdfScore(file):null
-     try{
-      pages=pdf?.numPages||1
-      if(page+pages>120)throw Error('O limite é de 120 páginas por repertório.')
-      for(let n=1;n<=pages;n++){
-       if(!valid())return
-       notice('Preparando '+s.t+' · página '+n+' de '+pages)
-       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
-       if(pdf){
-        const p=await pdf.getPage(n),unit=p.getViewport({scale:1}),viewport=p.getViewport({scale:2400/Math.max(unit.width,unit.height)})
-        canvas.width=viewport.width;canvas.height=viewport.height
-        await p.render({canvasContext:ctx,viewport}).promise;p.cleanup()
-       }else{
-        const image=await createImageBitmap(file),scale=Math.min(1,2400/Math.max(image.width,image.height))
-        canvas.width=image.width*scale;canvas.height=image.height*scale
-        ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height)
-        ctx.drawImage(image,0,0,canvas.width,canvas.height);image.close()
-       }
-       let jpeg
-       for(const quality of [.94,.85,.74,.62]){
-        jpeg=canvas.toDataURL('image/jpeg',quality).split(',')[1]
-        if(jpeg?.length<=900000)break
-       }
-       canvas.width=0
-       if(!jpeg||jpeg.length>900000)throw Error('Página grande demais em '+s.t+'. Reduza a imagem ou desmarque as partituras.')
-       if(!valid())return
-       await pageAPI('upload',{batch,page:page++,jpeg})
-      }
-     }finally{await pdf?.destroy()}
-    }
-    if(pages||c.trim())songs.push({t:s.t,a:s.a,moment,c,pages})
-   }
-   if(!valid())return
-   busy=false
-   return request('publish',{title:list.t,songs,batch,massDate,offset})
-  }catch(e){if(valid())notice('Publicação interrompida. '+e.message)}
-  finally{if(gen===epoch&&busy&&screen==='publish'&&sequence===uploadSeq){busy=false;schedule()}}
- }
- let preferSheet=false,resumeFollow=false
- async function sheet(n=0){
-  const paper=find('groupPaper'),s=room.music.songs[active]
-  if(!paper||!s.pages)return
-  paper.innerHTML='<div class="groupBtns">'+(n?button('sheetPage:'+(n-1),'‹ Página'):'')+'<span>'+(n+1)+' / '+s.pages+'</span>'+(n+1<s.pages?button('sheetPage:'+(n+1),'Página ›'):'')+button('smaller','−')+button('larger','+')+'</div><div class="pageWindow">Carregando partitura…</div>'
-  const area=paper.lastElementChild
-  try{
-   const result=await pageAPI('sheet',{batch:room.music.batch,index:active,page:n})
-   if(!area.isConnected||Date.now()>=deadline)return
-   const img=new Image()
-   img.alt=s.t+' · página '+(n+1);img.draggable=false;img.style.width='100%'
-   img.src='data:image/jpeg;base64,'+result.jpeg
-   img.ondblclick=()=>img.style.width=img.style.width==='100%'?'200%':'100%'
-   area.replaceChildren(img)
-  }catch{if(area.isConnected)area.innerHTML=button('sheetPage:'+n,'Tentar abrir novamente')}
+  const songs=[]
+  for(const [i,moment] of list.items){
+   const s=S[i]
+   if(!s||s.deleted||!s.c?.trim())continue
+   const c=s.c.split('\n').map(line=>shiftLine(line,s.shift||0)).join('\n')
+   songs.push({t:s.t,a:s.a,moment,c})
+  }
+  return request('publish',{title:list.t,songs,massDate,offset})
  }
  function publish(){
   screen='publish'
-  render(button('room','‹ Voltar')+`<form class="gcard" data-form="publish"><h3>Compartilhar repertório</h3><label>Repertório<select name="list">${L.map((l,i)=>'<option value="'+i+'">'+escape(l.t)+'</option>').join('')}</select></label><p id="selection"></p><label><input type="checkbox" name="sheets" style="width:auto"> Incluir partituras (até 120 páginas)</label><p>As páginas serão enviadas como imagens. Gravações e anotações do aplicativo ficam no aparelho.</p><button class="primary">Compartilhar no grupo</button></form>`)
+  render(button('room','‹ Voltar')+`<form class="gcard" data-form="publish"><h3>Compartilhar repertório</h3><label>Repertório<select name="list">${L.map((l,i)=>'<option value="'+i+'">'+escape(l.t)+'</option>').join('')}</select></label><p id="selection"></p><p>Gravações e anotações do aplicativo ficam no aparelho.</p><button class="primary">Compartilhar no grupo</button></form>`)
   const sel=root().querySelector('select')
-  const sheets=root().querySelector('[name=sheets]');sheets.onchange=sel.onchange=()=>{
-   const list=L[+sel.value],songs=(list?.items||[]).filter(([i])=>S[i]&&!S[i].deleted&&(S[i].c?.trim()||sheets.checked&&S[i].score?.id))
+  sel.onchange=()=>{
+   const list=L[+sel.value],songs=(list?.items||[]).filter(([i])=>S[i]&&!S[i].deleted&&(S[i].c?.trim()))
    find('selection').textContent=L.length?songs.length+' de '+list.items.length+' músicas para compartilhar.':'Crie primeiro uma lista na aba Repertórios.'
    if(list)find('selection').textContent+=list.date&&list.m!==0?' Disponível desde agora até o fim de '+list.date.split('-').reverse().join('/')+'.':' Disponível por 24 horas após a publicação.'
    root().querySelector('form button').disabled=!songs.length
   };sel.onchange()
  }
+ function layoutChart(){
+  const chart=root()?.querySelector('.groupChart')
+  if(!chart||!room?.music)return
+  const probe=document.createElement('span')
+  probe.textContent='0000000000'
+  chart.append(probe)
+  const width=probe.getBoundingClientRect().width/10
+  probe.remove()
+  const style=getComputedStyle(chart)
+  const limit=width?Math.max(10,Math.floor((chart.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-1)/width)):80
+  const lines=room.music.songs[active].c.normalize('NFC').replace(/\r/g,'').replace(/\t/g,'    ').split('\n')
+  const chords=line=>{
+   const test=line.trim().replace(/^\[[^\]]+\]\s*/,'')
+   return test&&test.split(/\s+/).every(t=>/^[A-G][#b]?(?:m|maj|dim|sus|add|M|[\d()+#b-])*(?:\/[A-G][#b]?)?$/.test(t))
+  }
+  const out=[]
+  for(let i=0;i<lines.length;i++){
+   let top='',bottom=lines[i]
+   if(chords(bottom)){
+    top=bottom
+    bottom=lines[i+1]?.trim()&&!chords(lines[i+1])?lines[++i]:''
+   }
+   if(!top&&!bottom.trim()){out.push('');continue}
+   while(top||bottom){
+    let end=limit
+    if(Math.max(top.length,bottom.length)>limit){
+     // Keep both rows on the same character grid and avoid splitting a chord.
+     const safe=n=>!top[n]||/\s/.test(top[n])||/\s/.test(top[n-1])
+     while(end>0&&(!safe(end)||(bottom[end]&&!/\s/.test(bottom[end-1])&&!/\s/.test(bottom[end]))))end--
+     if(!end){end=limit;while(end>1&&!safe(end))end--}
+    }
+    const notes=top.slice(0,end).trimEnd(),words=bottom.slice(0,end).trimEnd()
+    if(notes)out.push('<strong>'+escape(notes)+'</strong>')
+    if(words)out.push(escape(words))
+    top=top.slice(end);bottom=bottom.slice(end)
+    const pad=Math.min(top.search(/\S/)<0?Infinity:top.search(/\S/),bottom.search(/\S/)<0?Infinity:bottom.search(/\S/))
+    top=top.slice(pad);bottom=bottom.slice(pad)
+   }
+  }
+  chart.innerHTML=out.join('\n')
+ }
+ window.addEventListener('resize',layoutChart)
  function read(){
   connectNearby()
   screen='read';schedule()
   const m=room.music,s=m.songs[active],live=manager()&&follow
-  const paper=s.pages&&(preferSheet||!s.c.trim())
-  const lines=s.c.split('\n').map(line=>{
-   const test=line.trim().replace(/^\[[^\]]+\]\s*/,'')
-   return test&&test.split(/\s+/).every(t=>/^[A-G][#b]?(?:m|maj|dim|sus|add|M|[\d()+#b-])*(?:\/[A-G][#b]?)?$/.test(t))?'<b>'+escape(line)+'</b>':escape(line)
-  })
   render(`<div class="groupBtns groupActions">${button('room','‹ Grupo')}${canEdit()?button('edit','Editar cifra','primary'):''}<small id="groupExpiry"></small></div>
   <h2>${escape(s.t)}</h2><p>${escape(s.moment)} · ${escape(s.a)}</p>
   <div class="groupBtns">${follow?button('pause',live?'Conduzindo · Pausar':'Seguindo · Pausar'):button('follow','Acompanhar')}${manager()&&!follow?button('lead','Mostrar a todos','primary'):''}</div>
-  ${s.pages&&s.c.trim()?button('toggleSheet',paper?'Ver cifra':'Ver partitura'):''}
-  ${paper?'<section id="groupPaper"></section>':'<pre class="groupChart">'+lines.join('\n')+'</pre>'}
+  <pre class="groupChart"></pre>
   <div class="groupBtns groupStep">${active?button('prev','‹ Anterior'):''}<span>${active+1} / ${m.songs.length}</span>${active<m.songs.length-1?button('next','Próxima ›'):''}</div>`)
-  if(paper)sheet()
+  layoutChart()
   tick();scrollTo(0,0)
  }
  function submit(e){
   e.preventDefault()
   const f=e.target,data=Object.fromEntries(new FormData(f)),action=f.dataset.form
-  if(action==='join')data.code=data.code.trim().split('#').pop().toUpperCase()
+  if(action==='join'){
+   data.code=data.code.trim().split('#').pop().trim().toUpperCase()
+   if(!/^[A-Z2-9]{10}$/.test(data.code))return notice('Confira o código de 10 caracteres do grupo.')
+   data.name=data.name||localStorage[nameKey()]||'Músico'
+  }
   if(action==='publish'){
    if(room.music&&!confirm('Substituir o repertório atual para todos?'))return
    const l=L[+data.list]
-   return shareList(l,!!data.sheets,f)
+   return shareList(l)
   }
   if(action==='edit'){if(+f.dataset.version!==room.version)return notice('O grupo mudou. Volte e confira a versão mais recente.');data.index=active}
   request(action,data)
@@ -321,13 +301,6 @@ const Groups=(()=>{
   if(a==='open')return request('get',{code:id})
   if(!room)return
   if(a==='room'){if(screen==='edit')follow=resumeFollow;return drawRoom()}
-  if(a==='toggleSheet'){preferSheet=!preferSheet;return read()}
-  if(a==='sheetPage')return sheet(+id)
-  if(a==='larger'||a==='smaller'){
-   const img=root().querySelector('.pageWindow img')
-   if(img)img.style.width=Math.max(100,Math.min(500,parseInt(img.style.width)+(a==='larger'?50:-50)))+'%'
-   return
-  }
   if(a==='invite')return invite()
   if(a==='share'){
    const text='MissaCifras · '+room.title+'\nSolicite entrada com o código '+room.code+' ou abra '+entry+'#'+room.code

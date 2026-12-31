@@ -18,8 +18,8 @@
 #groupSpace .groupInvite svg{width:min(100%,260px);height:auto;display:block;margin:10px auto}
 #groupSpace .groupInvite strong{letter-spacing:3px;font-size:21px}
 #groupSpace .ghint{font-size:14px;color:#516477}
-#groupSpace .groupChart{font:17px/1.55 monospace;overflow:auto;background:white;padding:14px;border-radius:14px}
-#groupSpace .groupChart b{color:#0262ae}
+#groupSpace .groupChart{font:16px/1.35 monospace;white-space:pre;letter-spacing:0;overflow:auto;background:white;padding:12px 6px;border-radius:14px}
+#groupSpace .groupChart strong{display:inline;font:inherit;font-weight:700;color:#0262ae}
 #groupSpace .groupStep{position:sticky;bottom:82px;background:#edf3f9;justify-content:space-between;border-radius:14px;padding:8px}
 #groupSpace #groupNotice:not(:empty){background:#fff0ca;color:#754214;padding:14px;border-radius:12px;margin:8px 0}
 #groupSpace summary{cursor:pointer}

@@ -214,13 +214,14 @@ const GroupLogin=(()=>{
   }
  }
  let returning=false
- async function returnFromGoogle(ticket,code){
+ async function returnFromGoogle(ticket,code,invite=''){
   if(!mobile||!locked||returning||!/^([a-f0-9-]{72})$/.test(code))return
   const work=JSON.parse(localStorage.mcPendingLogin||'null'),el=get('googlePanel')
   if(!el||!work?.direct||work.ticket!==ticket)return
   if(work.expires<=Date.now()){el.textContent='A confirmação expirou. Reinicie o login.';return}
   returning=true
   get('retryLogin').hidden=true
+  if(/^[A-Z2-9]{10}$/.test(invite))work.invite=invite
   work.code=code;localStorage.mcPendingLogin=JSON.stringify(work)
   el.textContent='Confirmando sua conta…'
   try{
@@ -229,6 +230,7 @@ const GroupLogin=(()=>{
     const status=await api('googleStatus',{},work.key)
     if(!status.ok)throw error
    }
+   if(!localStorage.mcInvite&&/^[A-Z2-9]{10}$/.test(work.invite))localStorage.mcInvite=work.invite
    await finish(work.key,el,'',work.expires)
   }catch{
    if(el.isConnected){
@@ -285,7 +287,7 @@ const GroupLogin=(()=>{
     const work={key,ticket,expires:Date.now()+300000,direct:true}
     localStorage.mcPendingLogin=JSON.stringify(work)
     waitingForReturn(el,work)
-    Android.external(entry+'?v=15#app='+ticket)
+    Android.external(entry+'?v=18#app='+ticket)
     return
    }
    const {ticket,pin}=await api(mobile?'googleStart':'googleAppStart',{},key)
