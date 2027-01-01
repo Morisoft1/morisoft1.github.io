@@ -1,9 +1,24 @@
+function rememberInstall(code){
+ try{localStorage.mcInstallInvite=JSON.stringify({code,expires:Date.now()+30*60000})}catch{}
+}
 function enter(){
+ document.getElementById('inviteDownload')?.remove()
  const pair=location.hash.match(/^#login=([0-9a-f-]{36})$/)
  if(pair)return GroupLogin.pair(pair[1])
  const code=location.hash.slice(1).toUpperCase()
  if(!/^[A-Z2-9]{10}$/.test(code))return GroupLogin.boot()
- if(!/Android/i.test(navigator.userAgent)||GroupLogin.session())return GroupLogin.boot(code)
+ if(!/Android/i.test(navigator.userAgent))return GroupLogin.boot(code)
+ if(GroupLogin.session()){
+  const download=document.createElement('a')
+  download.id='inviteDownload'
+  download.href='./MissaCifras.apk'
+  download.download='MissaCifras.apk'
+  download.textContent='Baixar MissaCifras para Android'
+  download.className='openApp'
+  download.onclick=()=>rememberInstall(code)
+  document.getElementById('groupSpace').before(download)
+  return GroupLogin.boot(code)
+ }
  Groups.stop()
  const root=document.getElementById('groupSpace')
  root.onclick=root.onsubmit=null
@@ -16,7 +31,7 @@ function enter(){
  const open=root.querySelector('#resumeInvite')
  open.href='intent://invite/'+code+'#Intent;scheme=missacifras;package=br.app.missacifras.teste;end'
  root.querySelector('#install').onclick=()=>{
-  try{localStorage.mcInstallInvite=JSON.stringify({code,expires:Date.now()+30*60000})}catch{}
+  rememberInstall(code)
   root.querySelector('#instructions').textContent='Abra MissaCifras.apk nos downloads e confirme a instalação. Use este navegador para entrar com o Google ou volte aqui e abra o convite. Código '+code
  }
  function clear(){try{delete localStorage.mcInstallInvite}catch{}}
