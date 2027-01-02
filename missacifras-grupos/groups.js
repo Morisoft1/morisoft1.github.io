@@ -44,9 +44,18 @@ const Groups=(()=>{
  }
  function notice(msg){const el=find('groupNotice');if(el)el.textContent=msg}
  function render(markup){
+  root().classList.toggle('roomsHome',screen==='home'&&markup.includes('roomScroll'))
   root().classList.toggle('liveReader',screen==='read')
   root().innerHTML='<div id="groupNotice" role="status"></div>'+markup
  }
+ function sizeHome(){
+  const list=root()?.querySelector('.roomScroll')
+  if(!list)return
+  const nav=mobile&&document.querySelector('aside nav')
+  const bottom=nav&&getComputedStyle(nav).position==='fixed'?nav.getBoundingClientRect().top:innerHeight
+  root().style.setProperty('--rooms-height',Math.max(160,bottom-root().getBoundingClientRect().top-2)+'px')
+ }
+ window.addEventListener('resize',sizeHome)
  function home(code=''){
   stop()
   screen='home'
@@ -55,15 +64,17 @@ const Groups=(()=>{
   const el=root()
   el.onclick=click;el.onsubmit=submit
   const rooms=Object.entries(recent()).filter(([k])=>/^[A-Z2-9]{10}$/.test(k))
-  render(`<section class="groupIntro"><small>MINISTÉRIO DE MÚSICA</small><h2>Toquem juntos</h2><p>Ensaiem desde a publicação até o fim do dia da missa. Cada músico entra após aprovação.</p>
-  <div class="groupBtns">${mobile?button('create','Criar grupo','gold'):button('join','Entrar com código')}</div></section>
-  <div id="googlePanel"></div><div id="groupForm"></div>
-  ${mobile?`<form class="gcard" data-form="join"><h3>Entrar em um grupo</h3>
+  render(`<div class="myGroups"><h3>Meus grupos</h3>${mobile?button('create','+ Criar grupo','gold'):''}</div>
+  <div class="roomScroll"><div id="groupForm"></div>
+  ${rooms.length?rooms.map(([k,r])=>`<button class="groupLink" data-action="open:${k}"><span><strong>${escape(r.title)}</strong><small>${roles[r.role]||''}</small></span> ›</button>`).join(''):'<p>Você ainda não participa de nenhum grupo.</p>'}
+  <p class="ghint">Seus grupos estão vinculados à conta Google.</p><div id="googlePanel"></div></div>
+  <details class="joinGroup"><summary>Entrar com código</summary>
+  <form class="gcard" data-form="join">
   ${input('code','Código do grupo','','placeholder="Digite o código ou cole o convite" autocapitalize="characters" autocomplete="off" spellcheck="false"')}
   ${localStorage[nameKey()]?'':input('name','Seu nome')}
-  <button class="primary">Solicitar entrada</button></form>`:''}
-  ${rooms.length?'<h3>Meus grupos</h3>'+rooms.map(([k,r])=>`<button class="groupLink" data-action="open:${k}"><span>${escape(r.title)}<small>${roles[r.role]||''}</small></span> ›</button>`).join(''):''}
-  <p class="ghint">Seus grupos estão vinculados à conta Google.</p>`)
+  <button class="primary">Solicitar entrada</button></form></details>
+  `)
+  sizeHome()
   if(!mobile)GroupLogin.mount(code)
   if(code){
    const known=recent()[code]
@@ -73,6 +84,8 @@ const Groups=(()=>{
  }
  function form(action,code=''){
   const create=action==='create'
+  root().querySelector(".joinGroup").open=false
+  root().querySelector('.roomScroll').scrollTop=0
   find('groupForm').innerHTML=`<form data-form="${action}" class="gcard"><h3>${create?'Novo grupo':'Pedir entrada'}</h3>${input('name','Seu nome',localStorage[nameKey()]||'')}${create?input('title','Nome do grupo'):input('code','Código ou link do convite',code,'autocomplete="off"')}<button class="primary">${create?'Criar grupo':'Solicitar entrada'}</button></form>`
  }
  function remember(){
@@ -350,7 +363,7 @@ const Groups=(()=>{
   if(['member','leader'].includes(a))return request('role',{role:a,id})
   request(a,{id})
  }
- function back(){if(find("jumpList")){find("jumpList").remove();return true}if(!root())return false;if(busy&&screen==='publish')home();else if(room&&screen!=='room'){if(screen==='edit')follow=resumeFollow;drawRoom()}else if(room||find('groupForm')?.children.length)home();else return false;return true}
+ function back(){const join=root()?.querySelector(".joinGroup[open]");if(join){join.open=false;return true}if(find("jumpList")){find("jumpList").remove();return true}if(!root())return false;if(busy&&screen==='publish')home();else if(room&&screen!=='room'){if(screen==='edit')follow=resumeFollow;drawRoom()}else if(room||find('groupForm')?.children.length)home();else return false;return true}
  window.addEventListener('pageshow',e=>{if(e.persisted&&room)request('get')})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room){tick();request('get')}})
  return {home,back,stop,btStatus,btSong}

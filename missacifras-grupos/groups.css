@@ -77,3 +77,35 @@ html[data-theme=dark] #groupSpace #jumpList{background:#192c40;color:white}
 html[data-theme=dark] #groupSpace.liveReader{background:#0b1521}
 
 #groupSpace.liveReader .liveTop :is([data-action=follow],[data-action=pause]){font-size:13px;color:#ffda70}
+
+#groupSpace input::placeholder{color:#526578;opacity:1}
+html[data-theme=dark] #groupSpace{color:#edf4fb}
+html[data-theme=dark] #groupSpace :is(.gcard,#googlePanel,.groupActions,#groupPaper .groupBtns){background:#15283a;color:#edf4fb;border-color:#385168}
+html[data-theme=dark] #groupSpace :is(.gcard small,.gcard label,.ghint,.groupIntro p,.groupLink small){color:#d4e4f4}
+html[data-theme=dark] #groupSpace input::placeholder{color:#c6daec}
+html[data-theme=dark] #groupSpace .groupLink.liveSong{background:#254862;border-color:#ffda70}
+html[data-theme=dark] #groupSpace #retryLogin{color:#b8dfff}
+html[data-theme=dark] #groupSpace .groupInvite svg{background:white}
+
+#groupSpace .myGroups{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}
+#groupSpace .myGroups h3{font-size:20px;margin:0}
+#groupSpace .myGroups button{font-size:14px;padding:8px 12px}
+#groupSpace .groupLink[data-action^="open:"]{padding:16px;font-size:17px;gap:10px}
+#groupSpace .groupLink[data-action^="open:"] small{margin-top:4px;font-size:14px}
+#groupSpace .joinGroup{margin:16px 0 4px;border-top:1px solid #829bb455}
+#groupSpace .joinGroup summary{cursor:pointer;padding:14px 0;font-size:15px;font-weight:600}
+#groupSpace .joinGroup form{margin:0 0 12px;padding:12px}
+#groupSpace .joinGroup label:first-child{margin-top:0}
+
+#groupSpace .groupLink strong{color:inherit}
+#groupSpace.roomsHome{display:flex;flex-direction:column;height:var(--rooms-height);margin-block:0}
+#groupSpace.roomsHome .roomScroll{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0}
+#groupSpace.roomsHome .joinGroup{flex:none;margin:0;max-height:calc(100% - 60px);overflow:auto}
+#groupSpace.roomsHome .joinGroup summary{position:sticky;top:0;background:#f4f6fa;font-size:16px}
+html[data-theme=dark] #groupSpace.roomsHome .joinGroup summary{background:#0b1520;color:#edf4fb}
+#groupSpace.roomsHome .myGroups{margin:0 0 6px}
+#groupSpace.roomsHome #groupNotice:not(:empty){max-height:20%;overflow:auto}
+article:has(#groupSpace.roomsHome){padding-block:12px 0}
+article:has(#groupSpace.roomsHome)>.flex:first-child,main:has(>#groupSpace.roomsHome)>h1{display:none}
+@media(max-height:520px){#groupSpace.roomsHome:has(.joinGroup[open]) .myGroups{display:none}
+#groupSpace.roomsHome .joinGroup[open]{max-height:100%}}
