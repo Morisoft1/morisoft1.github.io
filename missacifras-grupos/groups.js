@@ -44,6 +44,7 @@ const Groups=(()=>{
  }
  function notice(msg){const el=find('groupNotice');if(el)el.textContent=msg}
  function render(markup){
+  root().classList.toggle('liveReader',screen==='read')
   root().innerHTML='<div id="groupNotice" role="status"></div>'+markup
  }
  function home(code=''){
@@ -84,7 +85,7 @@ const Groups=(()=>{
  }
  function schedule(){
   clearTimeout(poll)
-  if(room&&root())poll=setTimeout(()=>request('get'),document.hidden?15000:screen==='read'?2500:5000)
+  if(room&&root())poll=setTimeout(()=>request('get'),document.hidden?15000:screen==='read'?(follow&&!find('groupNotice')?.dataset.offline?550:2500):5000)
  }
  function tick(){
   if(!root())return stop()
@@ -134,6 +135,7 @@ const Groups=(()=>{
    const replaced=room.music?.sync!==prior?.music?.sync||room.expires!==prior?.expires||room.music?.batch!==prior?.music?.batch
    if(!room.music||!prior?.music||replaced){active=room.music?.index||0;if(!room.music||screen!=='read')screen='room'}
    if(follow&&room.music)active=room.music.index
+   if(action==='select'&&room.music){follow=true;active=room.music.index;screen='read'}
    if(action==='edit'){follow=resumeFollow;active=follow?room.music.index:active;screen='read';read();notice('Alteração enviada ao grupo.');return}
    if(action==='publish'||action==='clear'||action==='join')screen='room'
    if(screen==='edit'&&room.music&&canEdit()&&!replaced&&action==='get'){
@@ -144,7 +146,7 @@ const Groups=(()=>{
    if(screen==='publish'&&manager()&&action==='get')return
    if(screen==='invite'&&manager()&&action==='get')return
    if(screen==='read'&&room.music){
-    if(replaced||action==='select'||prior.role!==room.role||prior?.music?.index!==room.music.index||prior?.music?.songs[active]?.c!==room.music.songs[active]?.c)read()
+    if(replaced||action==='select'||prior.role!==room.role||(follow&&prior?.music?.index!==room.music.index)||prior?.music?.songs[active]?.c!==room.music.songs[active]?.c)read()
    }else drawRoom()
    clearInterval(clock);clock=setInterval(tick,1000);tick()
   }catch{
@@ -267,12 +269,13 @@ const Groups=(()=>{
  function read(){
   connectNearby()
   screen='read';schedule()
-  const m=room.music,s=m.songs[active],live=manager()&&follow
-  render(`<div class="groupBtns groupActions">${button('room','‹ Grupo')}${canEdit()?button('edit','Editar cifra','primary'):''}<small id="groupExpiry"></small></div>
-  <h2>${escape(s.t)}</h2><p>${escape(s.moment)} · ${escape(s.a)}</p>
-  <div class="groupBtns">${follow?button('pause',live?'Conduzindo · Pausar':'Seguindo · Pausar'):button('follow','Acompanhar')}${manager()&&!follow?button('lead','Mostrar a todos','primary'):''}</div>
+  const m=room.music,s=m.songs[active]
+  const icon=(a,label,path)=>`<button data-action="${a}" aria-label="${label}" title="${label}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg></button>`
+  render(`<div class="liveTop">${icon('room','Voltar ao grupo','M20 12H4m7-7-7 7 7 7')}<h2>${escape(s.t)} <small>${escape(s.moment)}</small></h2>
+  ${follow?button('pause','Pausar'):button('follow','Acompanhar')}
+  ${canEdit()?icon('edit','Editar cifra','M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4'):''}</div>
   <pre class="groupChart"></pre>
-  <div class="groupBtns groupStep">${active?button('prev','‹ Anterior'):''}<span>${active+1} / ${m.songs.length}</span>${active<m.songs.length-1?button('next','Próxima ›'):''}</div>`)
+  <div class="groupBtns groupStep">${active?icon('prev','Anterior','M15 5l-7 7 7 7'):''}${manager()?'<button class="jumpButton" data-action="repertoire" aria-haspopup="dialog" title="Abrir repertório" aria-label="Abrir repertório"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11"/></svg><small>'+(active+1)+'/'+m.songs.length+'</small></button>':'<span>'+(active+1)+' / '+m.songs.length+'</span>'}${active<m.songs.length-1?icon('next','Próxima','M9 5l7 7-7 7'):''}</div>`)
   layoutChart()
   tick();scrollTo(0,0)
  }
@@ -292,6 +295,20 @@ const Groups=(()=>{
   if(action==='edit'){if(+f.dataset.version!==room.version)return notice('O grupo mudou. Volte e confira a versão mais recente.');data.index=active}
   request(action,data)
  }
+ function repertoire(){
+  if(!manager()||screen!=='read'||!room.music||find('jumpList'))return
+  const dialog=document.createElement('dialog')
+  dialog.id='jumpList'
+  dialog.setAttribute('aria-labelledby','jumpTitle')
+  dialog.innerHTML=`<div class="jumpHead"><h3 id="jumpTitle">Repertório</h3><button aria-label="Fechar" data-action="dismiss">×</button></div>
+  <p>${follow?'Escolha a música que o grupo vai acompanhar.':'Pausado. A escolha muda só a sua tela.'}</p>
+  <div class="jumpRows">${room.music.songs.map((song,i)=>`<button data-action="read:${i}" aria-current="${i===active}"><span>${i+1}</span><span><small>${escape(song.moment)}</small>${escape(song.t)}</span>${i===active?'<b>Agora</b>':''}</button>`).join('')}</div>`
+  root().append(dialog)
+  dialog.onclose=()=>dialog.remove()
+  dialog.onclick=e=>{if(e.target===dialog && (e.clientY<dialog.getBoundingClientRect().top||e.clientY>dialog.getBoundingClientRect().bottom))dialog.remove()}
+  if(dialog.showModal)dialog.showModal();else dialog.open=true
+  dialog.querySelector('[aria-current=true]').scrollIntoView?.({block:'nearest'})
+ }
  function click(e){
   const btn=e.target.closest('[data-action]')
   if(!btn||busy)return
@@ -309,12 +326,20 @@ const Groups=(()=>{
    return navigator.clipboard.writeText(text).then(()=>notice('Convite copiado.'))
   }
   if(a==='publish')return publish()
-  if(a==='read'||a==='follow'||a==='pause'){follow=a==='follow';active=a==='read'?+id:follow?(localIndex??room.music.index):active;return read()}
-  if(a==='next'||a==='prev'||a==='lead'){
-   const index=active+(a==='next'?1:a==='prev'?-1:0)
-   if(a==='lead'||follow&&manager()){follow=true;return request('select',{index})}
-   follow=false;active=index;return read()
+  if(a==='repertoire')return repertoire()
+  if(a==='dismiss')return find('jumpList')?.remove()
+  if(a==='read'||a==='next'||a==='prev'){
+   const index=a==='read'?+id:active+(a==='next'?1:-1)
+   if(!room.music?.songs[index])return
+   find('jumpList')?.remove()
+   if(manager()&&(follow||screen!=='read')){
+    if(index!==room.music.index)return request('select',{index})
+    follow=true
+    if(screen==='read'&&index===active)return
+   }else follow=false
+   active=index;return read()
   }
+  if(a==='follow'||a==='pause'){follow=a==='follow';if(follow)active=localIndex??room.music.index;return read()}
   if(a==='edit'){
    if(!canEdit())return
    screen='edit';resumeFollow=follow;follow=false
@@ -325,7 +350,7 @@ const Groups=(()=>{
   if(['member','leader'].includes(a))return request('role',{role:a,id})
   request(a,{id})
  }
- function back(){if(!root())return false;if(busy&&screen==='publish')home();else if(room&&screen!=='room'){if(screen==='edit')follow=resumeFollow;drawRoom()}else if(room||find('groupForm')?.children.length)home();else return false;return true}
+ function back(){if(find("jumpList")){find("jumpList").remove();return true}if(!root())return false;if(busy&&screen==='publish')home();else if(room&&screen!=='room'){if(screen==='edit')follow=resumeFollow;drawRoom()}else if(room||find('groupForm')?.children.length)home();else return false;return true}
  window.addEventListener('pageshow',e=>{if(e.persisted&&room)request('get')})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&room){tick();request('get')}})
  return {home,back,stop,btStatus,btSong}

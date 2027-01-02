@@ -40,3 +40,40 @@ body.loginLocked aside nav{display:none!important}
 #groupSpace .groupActions{position:sticky;top:0;z-index:2;background:#f4f6fa;padding:8px 0;border-bottom:1px solid #dae6f0}
 #groupSpace .openApp{display:block;text-align:center;background:#123854;color:white;padding:12px;border-radius:12px;text-decoration:none;margin-bottom:16px}
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;font:16px/1.5 system-ui,sans-serif;color:#102a43}header{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:700;color:white;background:#0d2b44;padding:17px max(5vw,calc((100vw - 730px)/2))}main,footer{max-width:762px;padding:0 16px;margin:24px auto}h1,h2{letter-spacing:-.6px;margin:16px 0}h1{font-size:27px}button,input,textarea,select{font:inherit;border:0;padding:10px 14px;border-radius:12px;background:#e5edf6;color:#102a43}button{font-weight:600}button:focus-visible,input:focus-visible{outline:3px solid #b67400}input,textarea{border:1px solid #b5c7d8;background:white}button.primary{background:#113c60;color:white}button.danger{color:#932b2b;background:#fce9e9}button.gold,#groupSpace .groupIntro button{background:#ffda72}footer,.ghint{color:#52677b;font-size:14px}footer{border-top:1px solid #cedae4;padding-top:16px}footer summary{font-weight:bold;margin-top:14px;cursor:pointer}#groupSpace .groupStep{bottom:8px}#groupSpace h2{line-height:1.2}
+
+#groupSpace .groupStep{flex-wrap:nowrap;gap:4px;padding:6px;box-shadow:0 3px 14px #102d4615}
+#groupSpace .groupStep button{font-size:14px;padding:6px 8px;white-space:nowrap}
+#groupSpace .groupStep .jumpButton{background:#123653;color:white;display:flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;width:auto;min-height:44px;border-radius:14px;line-height:1.2}
+#groupSpace .jumpButton small{color:#ffda70;font-size:12px}
+#groupSpace #jumpList{width:min(92vw,420px);max-width:94vw;max-height:80vh;padding:0;border:none;box-sizing:border-box;overflow:auto;border-radius:20px;color:#102d46;background:white;box-shadow:0 20px 80px #02192e55;margin:auto}
+#jumpList::backdrop{background:#081e36a3}
+#jumpList .jumpHead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 0 20px}
+#jumpList .jumpHead h3{margin:0;font-size:22px}
+#groupSpace #jumpList .jumpHead button{background:transparent;font-size:25px;width:44px;color:inherit;padding:0}
+#jumpList p{font-size:14px;margin:0 20px 14px;line-height:1.45}
+#jumpList .jumpRows{max-height:50vh;overflow:auto;overscroll-behavior:contain;padding:0 10px 10px}
+#groupSpace #jumpList .jumpRows button{display:flex;gap:12px;align-items:center;text-align:left;white-space:normal;width:100%;padding:10px;background:transparent;color:inherit;border-radius:12px;font-size:16px}
+#jumpList .jumpRows span:first-child{border-radius:50%;width:30px;line-height:30px;text-align:center;background:#819bb226;font-size:14px}
+#jumpList .jumpRows span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+#jumpList .jumpRows small{display:block;font-size:13px;font-weight:400}
+#groupSpace #jumpList .jumpRows [aria-current=true]{background:#103552;color:white}
+#groupSpace #jumpList [aria-current=true] small,#jumpList b{color:#ffda71;font-size:13px}
+html[data-theme=dark] #groupSpace #jumpList{background:#192c40;color:white}
+@media(max-width:365px){#groupSpace .groupStep button{font-size:12px;padding:6px 4px}}
+#groupSpace .groupStep{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#groupSpace .groupStep [data-action=prev]{grid-column:1;justify-self:start}
+#groupSpace .groupStep :is(.jumpButton,span){grid-column:2}
+#groupSpace .groupStep [data-action=next]{grid-column:3;justify-self:end}
+
+#groupSpace.liveReader{position:fixed;inset:0;max-width:none;z-index:1000;background:white;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#groupSpace.liveReader .liveTop,#groupSpace.liveReader .groupStep{display:flex;align-items:center;flex:none;background:#102f48;color:white;margin:0;padding:0 4px;border-radius:0;gap:4px;box-shadow:none;position:static}
+#groupSpace.liveReader .liveTop h2{margin:0;font:600 17px/1.25 system-ui;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:white}
+#groupSpace.liveReader .liveTop small{color:#ffda70;font:400 13px system-ui;margin-left:5px}
+#groupSpace.liveReader :is(.liveTop,.groupStep) button{display:flex;align-items:center;justify-content:center;min-width:44px;padding:0 7px;color:white;background:transparent;border:0}
+#groupSpace.liveReader .groupChart{flex:1;min-height:0;margin:0;border-radius:0;padding:8px;overscroll-behavior:contain}
+#groupSpace.liveReader .groupStep{display:grid;grid-template-columns:1fr auto 1fr}
+#groupSpace.liveReader .groupStep .jumpButton{color:#ffda70}
+#groupSpace.liveReader .groupStep span{color:white}
+html[data-theme=dark] #groupSpace.liveReader{background:#0b1521}
+
+#groupSpace.liveReader .liveTop :is([data-action=follow],[data-action=pause]){font-size:13px;color:#ffda70}
